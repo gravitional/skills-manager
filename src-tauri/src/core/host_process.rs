@@ -40,8 +40,8 @@ const EXTERNAL_SCHEMES: [&str; 3] = ["http", "https", "mailto"];
 /// Launchers get the parsed form, not the text that came in: the parser skips
 /// leading spaces and drops line breaks, while a launcher that sees them no
 /// longer recognizes a URL and takes the text for a file path.
-pub fn parse_external_url(url: &str) -> Result<tauri::Url, String> {
-    let parsed = tauri::Url::parse(url).map_err(|e| format!("Invalid URL {url:?}: {e}"))?;
+pub fn parse_external_url(url: &str) -> Result<url::Url, String> {
+    let parsed = url::Url::parse(url).map_err(|e| format!("Invalid URL {url:?}: {e}"))?;
     if EXTERNAL_SCHEMES.contains(&parsed.scheme()) {
         Ok(parsed)
     } else {
@@ -56,14 +56,21 @@ pub fn parse_external_url(url: &str) -> Result<tauri::Url, String> {
 ///
 /// In an AppImage, runs the launchers the opener plugin uses (`xdg-open`,
 /// then `gio open`, …, in the `open` crate's order) without the bundled
-/// library path. Everywhere else it is the opener plugin's own `open_url`,
-/// unchanged.
-pub fn open_url(url: &tauri::Url) -> io::Result<()> {
+/// library path. Everywhere else GUI builds use the opener plugin and CLI
+/// builds use `open::that_detached`.
+pub fn open_url(url: &url::Url) -> io::Result<()> {
     #[cfg(target_os = "linux")]
     if in_appimage() {
         return spawn_first(open::commands(url.as_str()), true);
     }
-    tauri_plugin_opener::open_url(url.as_str(), None::<&str>).map_err(io::Error::other)
+    #[cfg(feature = "gui")]
+    {
+        tauri_plugin_opener::open_url(url.as_str(), None::<&str>).map_err(io::Error::other)
+    }
+    #[cfg(not(feature = "gui"))]
+    {
+        open::that_detached(url.as_str())
+    }
 }
 
 /// Start the first launcher that can be spawned, as `open::that_detached`

@@ -6,6 +6,7 @@ use anyhow::Context;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+#[cfg(feature = "gui")]
 use tauri::State;
 use walkdir::WalkDir;
 
@@ -83,6 +84,7 @@ impl Drop for FetchInFlightGuard {
     }
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn git_backup_fetch(store: State<'_, Arc<SkillStore>>) -> Result<(), AppError> {
     sync_engine_pref(&store);
@@ -99,6 +101,7 @@ pub async fn git_backup_fetch(store: State<'_, Arc<SkillStore>>) -> Result<(), A
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn git_backup_status(
     store: State<'_, Arc<SkillStore>>,
@@ -109,6 +112,7 @@ pub async fn git_backup_status(
         .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn git_backup_init(store: State<'_, Arc<SkillStore>>) -> Result<(), AppError> {
     let store = store.inner().clone();
@@ -283,6 +287,7 @@ pub struct GithubBackupConnectResult {
 /// token, find or create the private backup repository, store the token in
 /// the OS keychain, and save the credential-free URL. The keychain is
 /// mandatory here — guided mode never falls back to token-in-URL.
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn github_backup_connect(
     store: State<'_, Arc<SkillStore>>,
@@ -347,6 +352,7 @@ fn connect_with_token(
     })
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn github_device_flow_start(
     store: State<'_, Arc<SkillStore>>,
@@ -369,6 +375,7 @@ pub struct GithubDevicePollResult {
 /// One device-flow poll. On authorization the OAuth token stays in the
 /// backend: it goes straight through `connect_with_token` into the OS
 /// keychain and is never returned to the webview.
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn github_device_flow_poll(
     store: State<'_, Arc<SkillStore>>,
@@ -405,6 +412,7 @@ pub async fn github_device_flow_poll(
 /// Sanitize a remote URL before it is persisted anywhere: embedded
 /// credentials go to the OS keychain, the returned URL is what the frontend
 /// must save and display.
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn git_backup_sanitize_remote_url(url: String) -> Result<String, AppError> {
     git_fetcher::validate_git_url(&url).map_err(AppError::git)?;
@@ -412,6 +420,7 @@ pub async fn git_backup_sanitize_remote_url(url: String) -> Result<String, AppEr
         .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn git_backup_set_remote(
     store: State<'_, Arc<SkillStore>>,
@@ -432,6 +441,7 @@ pub async fn git_backup_set_remote(
 /// remove the git origin, clear the saved remote URL setting, and delete the
 /// machine's stored access credential. Remote repository data and the local
 /// repo are kept; other devices are unaffected.
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn git_backup_remove_remote(store: State<'_, Arc<SkillStore>>) -> Result<(), AppError> {
     let store = store.inner().clone();
@@ -463,6 +473,7 @@ fn disconnect_local(store: &SkillStore, skills_dir: &Path) -> Result<(), AppErro
     Ok(())
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn git_backup_commit(
     store: State<'_, Arc<SkillStore>>,
@@ -479,6 +490,7 @@ pub async fn git_backup_commit(
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn git_backup_push(store: State<'_, Arc<SkillStore>>) -> Result<(), AppError> {
     sync_engine_pref(&store);
@@ -494,6 +506,7 @@ pub async fn git_backup_push(store: State<'_, Arc<SkillStore>>) -> Result<(), Ap
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn git_backup_pull(
     store: State<'_, Arc<SkillStore>>,
@@ -545,6 +558,7 @@ pub struct SyncOutcome {
 /// fetch/merge/push tail when another device pushes concurrently. Replaces
 /// the frontend-orchestrated commit/pull/push sequence, whose lock gaps let a
 /// benign race surface as a non-fast-forward "needs recovery" error.
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn git_backup_sync(
     store: State<'_, Arc<SkillStore>>,
@@ -663,6 +677,7 @@ fn run_sync_blocking(
 
 /// Pending "needs attention" conflicts (merge-engine design §4) for the
 /// Backup page. Reads the rebuildable SQLite projection.
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn git_backup_pending_conflicts(
     store: State<'_, Arc<SkillStore>>,
@@ -675,6 +690,7 @@ pub async fn git_backup_pending_conflicts(
 /// Resolve one pending conflict (§4 解决动作): action is one of
 /// "keep_local" | "use_remote" | "keep_both". Returns the safety snapshot
 /// tag taken before the resolution.
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn git_backup_resolve_conflict(
     store: State<'_, Arc<SkillStore>>,
@@ -710,6 +726,7 @@ pub async fn git_backup_resolve_conflict(
 /// the remote's same-named copies stop the clone (`CLONE_LOCAL_DIFFERS`)
 /// unless `set_aside` is exactly that list, as the user confirmed it: their
 /// local versions are then copied to a folder beside the library, returned.
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn git_backup_clone(
     store: State<'_, Arc<SkillStore>>,
@@ -748,6 +765,7 @@ pub struct RecloneResult {
 /// Recovery: set the local `.git` aside and re-clone from the configured
 /// remote. Existing skill files go through the same flow as
 /// [`git_backup_clone`], including `set_aside`.
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn git_backup_reclone(
     store: State<'_, Arc<SkillStore>>,
@@ -804,6 +822,7 @@ fn name_what_was_left(
     }
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn git_backup_create_snapshot(
     store: State<'_, Arc<SkillStore>>,
@@ -816,6 +835,7 @@ pub async fn git_backup_create_snapshot(
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn git_backup_list_versions(
     store: State<'_, Arc<SkillStore>>,
@@ -832,6 +852,7 @@ pub async fn git_backup_list_versions(
 
 /// Restore a snapshot. Returns the safety-point tag that captured the
 /// pre-restore state, so the UI can tell the user the restore is undoable.
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn git_backup_restore_version(
     store: State<'_, Arc<SkillStore>>,
@@ -846,6 +867,7 @@ pub async fn git_backup_restore_version(
 
 /// Effective device name (§4.3 设备命名): the saved setting, or a persisted
 /// hostname-derived default.
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn backup_device_name(store: State<'_, Arc<SkillStore>>) -> Result<String, AppError> {
     let store = store.inner().clone();
@@ -854,6 +876,7 @@ pub async fn backup_device_name(store: State<'_, Arc<SkillStore>>) -> Result<Str
 
 /// Rename this device. Only affects backups made from now on — history keeps
 /// the author it was written with. Returns the sanitized name actually saved.
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn backup_set_device_name(
     store: State<'_, Arc<SkillStore>>,
@@ -877,6 +900,7 @@ pub async fn backup_set_device_name(
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn git_backup_size_report() -> Result<git_backup::BackupSizeReport, AppError> {
     let skills_dir = central_repo::skills_dir();
@@ -890,6 +914,7 @@ pub async fn git_backup_size_report() -> Result<git_backup::BackupSizeReport, Ap
 /// everything back on any failure — no half-migrated state. Returns the
 /// sanitized URL when a migration happened, `None` when there was nothing to
 /// migrate.
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn git_backup_migrate_credentials(
     store: State<'_, Arc<SkillStore>>,

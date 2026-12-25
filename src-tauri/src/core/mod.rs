@@ -20,6 +20,7 @@ pub mod installer;
 pub mod log_sanitize;
 pub mod merge;
 pub mod migrations;
+#[cfg(feature = "gui")]
 pub mod panic_log;
 pub mod path_guard;
 pub mod project_scanner;
@@ -27,6 +28,7 @@ pub mod removals;
 pub mod repo_lock;
 pub mod scanner;
 pub mod scenario_service;
+#[cfg(feature = "gui")]
 pub mod skill_auto_updater;
 pub mod skill_metadata;
 pub mod skill_store;

@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
+#[cfg(feature = "gui")]
 use tauri::State;
 use walkdir::WalkDir;
 
@@ -557,12 +558,13 @@ impl Drop for CancelRegistrationGuard {
 
 static GET_MANAGED_SKILLS_FIRST_CALL: AtomicBool = AtomicBool::new(true);
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn get_managed_skills(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<Vec<ManagedSkillDto>, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let start = Instant::now();
         let skills = store.get_all_skills().map_err(AppError::db)?;
         let all_targets = scenario_service::deployed_records(
@@ -585,13 +587,14 @@ pub async fn get_managed_skills(
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn get_skills_for_preset(
     preset_id: String,
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<Vec<ManagedSkillDto>, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let skills = store
             .get_skills_for_scenario(&preset_id)
             .map_err(AppError::db)?;
@@ -610,13 +613,14 @@ pub async fn get_skills_for_preset(
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn get_skill_document(
     skill_id: String,
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<SkillDocumentDto, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let skill = store
             .get_skill_by_id(&skill_id)
             .map_err(AppError::db)?
@@ -634,6 +638,7 @@ pub async fn get_skill_document(
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn get_source_skill_document(
     skill_id: String,
@@ -641,7 +646,7 @@ pub async fn get_source_skill_document(
 ) -> Result<SourceSkillDocumentDto, AppError> {
     let store = store.inner().clone();
     let proxy_url = store.proxy_url();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let skill = store
             .get_skill_by_id(&skill_id)
             .map_err(AppError::db)?
@@ -764,19 +769,21 @@ fn read_skill_file_in(dir: &Path, relative_path: &str) -> Result<SkillFileConten
     })
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn list_skill_files(
     skill_id: String,
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<Vec<SkillFileDto>, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let dir = skill_central_dir(&store, &skill_id)?;
         Ok(list_skill_files_in(&dir))
     })
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn read_skill_file(
     skill_id: String,
@@ -784,7 +791,7 @@ pub async fn read_skill_file(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<SkillFileContentDto, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let dir = skill_central_dir(&store, &skill_id)?;
         read_skill_file_in(&dir, &relative_path)
     })
@@ -793,13 +800,14 @@ pub async fn read_skill_file(
 
 /// Shows the skill's central copy in the file manager. The path comes from
 /// the id, never from the frontend (same reasoning as `reveal_project_folder`).
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn reveal_skill_folder(
     skill_id: String,
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let path = skill_central_dir(&store, &skill_id)?;
         if !path.is_dir() {
             return Err(AppError::invalid_input(format!(
@@ -1040,6 +1048,7 @@ fn build_source_diff_entries(original_dir: &Path, updated_dir: &Path) -> SourceD
     SourceDiffEntries { entries, truncated }
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn get_skill_source_diff(
     skill_id: String,
@@ -1047,7 +1056,7 @@ pub async fn get_skill_source_diff(
 ) -> Result<SkillSourceDiffDto, AppError> {
     let store = store.inner().clone();
     let proxy_url = store.proxy_url();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let skill = store
             .get_skill_by_id(&skill_id)
             .map_err(AppError::db)?
@@ -1161,13 +1170,14 @@ fn source_label_for_skill(skill: &SkillRecord) -> String {
     }
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn delete_managed_skill(
     skill_id: String,
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<BatchDeleteSkillsResult, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let result = delete_managed_skills_by_ids(&store, &[skill_id.clone()])?;
         if result.deleted == 0 {
             return Err(AppError::not_found("Skill not found"));
@@ -1177,13 +1187,14 @@ pub async fn delete_managed_skill(
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn delete_managed_skills(
     skill_ids: Vec<String>,
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<BatchDeleteSkillsResult, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || delete_managed_skills_by_ids(&store, &skill_ids))
+    tokio::task::spawn_blocking(move || delete_managed_skills_by_ids(&store, &skill_ids))
         .await?
 }
 
@@ -1348,6 +1359,7 @@ fn log_reimport_outcome(
     store.log_audit(draft);
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn install_local(
     source_path: String,
@@ -1355,7 +1367,7 @@ pub async fn install_local(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<InstallLocalResult, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let outcome = (|| -> Result<(String, String), AppError> {
             let path = PathBuf::from(&source_path);
             let metadata = InstallSourceMetadata {
@@ -1460,6 +1472,7 @@ pub fn install_site_skill_dir(
     Ok((skill_id, result))
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn install_git(
     repo_url: String,
@@ -1475,7 +1488,8 @@ pub async fn install_git(
     let cancel = registry.register(&cancel_key);
     let _cancel_guard = CancelRegistrationGuard::new(registry.clone(), cancel_key);
 
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
+#[cfg(feature = "gui")]
         use tauri::Emitter;
         let emit_progress = |phase: &str| {
             app_handle
@@ -1568,6 +1582,7 @@ pub async fn install_git(
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn install_from_skillssh(
     source: String,
@@ -1583,7 +1598,8 @@ pub async fn install_from_skillssh(
     let cancel = registry.register(&cancel_key_owned);
     let _cancel_guard = CancelRegistrationGuard::new(registry.clone(), cancel_key_owned);
 
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
+#[cfg(feature = "gui")]
         use tauri::Emitter;
         let skill_key = format!("{}/{}", source, skill_id);
         let emit_progress = |phase: &str| {
@@ -1687,6 +1703,7 @@ pub async fn install_from_skillssh(
 
 /// Clone a git repo and return a preview list of skills found, without installing.
 /// The caller must follow up with `confirm_git_install` using the returned `temp_dir`.
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn preview_git_install(
     repo_url: String,
@@ -1701,7 +1718,8 @@ pub async fn preview_git_install(
     let cancel = registry.register(&cancel_key);
     let _cancel_guard = CancelRegistrationGuard::new(registry.clone(), cancel_key);
 
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
+#[cfg(feature = "gui")]
         use tauri::Emitter;
         if well_known::is_site_ref(&repo_url) {
             app_handle
@@ -1827,6 +1845,7 @@ pub async fn preview_git_install(
 }
 
 /// Install selected skills from a previously cloned temp directory.
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn confirm_git_install(
     repo_url: String,
@@ -1836,7 +1855,7 @@ pub async fn confirm_git_install(
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
     let proxy_url = store.proxy_url();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         if well_known::is_site_ref(&repo_url) {
             let temp_path = validate_clone_temp_path(&temp_dir)?;
             let result: Result<(), AppError> = (|| {
@@ -1921,9 +1940,10 @@ pub async fn confirm_git_install(
 }
 
 /// Clean up temp directory from a cancelled preview session.
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn cancel_git_preview(temp_dir: String) -> Result<(), AppError> {
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         if let Ok(temp_path) = validate_clone_temp_path(&temp_dir) {
             git_fetcher::cleanup_temp(&temp_path);
         }
@@ -1932,6 +1952,7 @@ pub async fn cancel_git_preview(temp_dir: String) -> Result<(), AppError> {
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn check_skill_update(
     skill_id: String,
@@ -1940,7 +1961,7 @@ pub async fn check_skill_update(
 ) -> Result<ManagedSkillDto, AppError> {
     let store = store.inner().clone();
     let proxy_url = store.proxy_url();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let force = force.unwrap_or(false);
         // Resolve first, take the lock second. Holding it across `ls-remote`
         // meant one check of a slow remote could occupy the repository for the
@@ -1952,6 +1973,7 @@ pub async fn check_skill_update(
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn check_all_skill_updates(
     force: Option<bool>,
@@ -1959,7 +1981,7 @@ pub async fn check_all_skill_updates(
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
     let proxy_url = store.proxy_url();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let force_check = force.unwrap_or(false);
         let skills = store.get_all_skills().map_err(AppError::db)?;
 
@@ -2222,6 +2244,7 @@ where
 /// declined. The first call from the UI passes `None`; if it comes back with
 /// `pending_removals`, the user is shown exactly what would disappear and only
 /// then is it called again with that token.
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn update_skill(
     skill_id: String,
@@ -2236,7 +2259,7 @@ pub async fn update_skill(
     let cancel = registry.register(&cancel_key);
     let _cancel_guard = CancelRegistrationGuard::new(registry.clone(), cancel_key);
 
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let outcome =
             update_git_skill_internal(
                 &store,
@@ -2251,6 +2274,7 @@ pub async fn update_skill(
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn reimport_local_skill(
     skill_id: String,
@@ -2258,7 +2282,7 @@ pub async fn reimport_local_skill(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<ReimportSkillResult, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let outcome =
             reimport_local_skill_internal(&store, &skill_id, approved_removals.as_deref());
         log_reimport_outcome(&store, &skill_id, outcome.as_ref());
@@ -2267,6 +2291,7 @@ pub async fn reimport_local_skill(
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn batch_update_skills(
     skill_ids: Vec<String>,
@@ -2274,7 +2299,7 @@ pub async fn batch_update_skills(
 ) -> Result<BatchUpdateSkillsResult, AppError> {
     let store = store.inner().clone();
     let proxy_url = store.proxy_url();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let mut refreshed = 0usize;
         let mut unchanged = 0usize;
         let mut source_gone = Vec::new();
@@ -2356,6 +2381,7 @@ pub async fn batch_update_skills(
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 /// Re-point a local skill at a different source directory.
 ///
@@ -2369,7 +2395,7 @@ pub async fn relink_local_skill_source(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<ReimportSkillResult, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let skill = store
             .get_skill_by_id(&skill_id)
             .map_err(AppError::db)?
@@ -2466,13 +2492,14 @@ pub async fn relink_local_skill_source(
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn detach_local_skill_source(
     skill_id: String,
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<ManagedSkillDto, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let skill = store
             .get_skill_by_id(&skill_id)
             .map_err(AppError::db)?
@@ -4068,12 +4095,14 @@ pub fn resync_copy_targets(
     Ok(kept)
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn get_all_tags(store: State<'_, Arc<SkillStore>>) -> Result<Vec<String>, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || store.get_all_tags().map_err(AppError::db)).await?
+    tokio::task::spawn_blocking(move || store.get_all_tags().map_err(AppError::db)).await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn set_skill_tags(
     skill_id: String,
@@ -4081,7 +4110,7 @@ pub async fn set_skill_tags(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || set_skill_tags_internal(&store, &skill_id, &tags))
+    tokio::task::spawn_blocking(move || set_skill_tags_internal(&store, &skill_id, &tags))
         .await?
 }
 
@@ -4111,6 +4140,7 @@ pub fn set_skill_tags_internal(
 /// Set a local user-authored note for a skill. The note lives only in
 /// `skill_notes` and is never written into SKILL.md, so git skill updates
 /// cannot overwrite it.
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn set_skill_note(
     skill_id: String,
@@ -4118,7 +4148,7 @@ pub async fn set_skill_note(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         store
             .set_note_for_skill(&skill_id, &note)
             .map_err(AppError::db)
@@ -4128,6 +4158,7 @@ pub async fn set_skill_note(
 
 /// Globally rename a tag across all skills (used by the tag filter bar). If the
 /// new name already exists, the tags are merged.
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn rename_tag(
     old_name: String,
@@ -4135,7 +4166,7 @@ pub async fn rename_tag(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         rename_tag_internal(&store, &old_name, &new_name).map(|_| ())
     })
     .await?
@@ -4165,10 +4196,11 @@ pub fn rename_tag_internal(
 }
 
 /// Globally delete a tag from all skills (used by the tag filter bar).
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn delete_tag(name: String, store: State<'_, Arc<SkillStore>>) -> Result<(), AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || delete_tag_internal(&store, &name).map(|_| ()))
+    tokio::task::spawn_blocking(move || delete_tag_internal(&store, &name).map(|_| ()))
         .await?
 }
 
@@ -4187,6 +4219,7 @@ pub fn delete_tag_internal(store: &SkillStore, name: &str) -> Result<Vec<String>
     .map_err(AppError::db)
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn cancel_install(
     key: String,
@@ -4202,6 +4235,7 @@ pub struct BatchImportResult {
     pub errors: Vec<String>,
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn batch_import_folder(
     folder_path: String,
@@ -4209,7 +4243,8 @@ pub async fn batch_import_folder(
     app_handle: tauri::AppHandle,
 ) -> Result<BatchImportResult, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
+#[cfg(feature = "gui")]
         use tauri::Emitter;
 
         let root = PathBuf::from(&folder_path);

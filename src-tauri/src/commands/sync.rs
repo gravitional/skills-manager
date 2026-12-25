@@ -1,4 +1,5 @@
 use std::sync::Arc;
+#[cfg(feature = "gui")]
 use tauri::{AppHandle, State};
 
 use crate::core::{error::AppError, scenario_service, skill_store::SkillStore};
@@ -7,6 +8,7 @@ use crate::core::{error::AppError, scenario_service, skill_store::SkillStore};
 /// applies a preset from the in-app workspace view. Route through the
 /// coalescing refresh so a burst rebuilds the tray at most once per window
 /// instead of once per row.
+#[cfg(feature = "gui")]
 fn schedule_tray_refresh(app: &AppHandle) {
     crate::schedule_tray_refresh(app);
 }
@@ -24,6 +26,7 @@ fn sync_skill_to_tool_internal(
     )
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn sync_skill_to_tool(
     app: AppHandle,
@@ -32,7 +35,7 @@ pub async fn sync_skill_to_tool(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    let result = tauri::async_runtime::spawn_blocking(move || {
+    let result = tokio::task::spawn_blocking(move || {
         let outcome = sync_skill_to_tool_internal(&store, &skill_id, &tool);
         log_sync_outcome(&store, "enable", &skill_id, &tool, outcome.as_ref());
         outcome
@@ -78,6 +81,7 @@ pub(crate) fn remove_skill_from_tool(
     scenario_service::apply_skills_to_tools(store, &skill_ids, &tools, mode)
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn unsync_skill_from_tool(
     app: AppHandle,
@@ -88,7 +92,7 @@ pub async fn unsync_skill_from_tool(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    let result = tauri::async_runtime::spawn_blocking(move || {
+    let result = tokio::task::spawn_blocking(move || {
         let force = force.unwrap_or(false);
         let outcome = remove_skill_from_tool(&store, &skill_id, &tool, force, &shared_with);
         log_sync_outcome(&store, "disable", &skill_id, &tool, outcome.as_ref());

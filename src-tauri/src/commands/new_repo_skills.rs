@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use serde::Serialize;
+#[cfg(feature = "gui")]
 use tauri::State;
 
 use super::skills::{git_source_from_skill, GitSkillSource};
@@ -138,14 +139,16 @@ pub(super) fn dismiss(store: &SkillStore, url: &str, paths: &[String]) -> Result
     write(store, &noted)
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn get_new_repo_skills(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<Vec<NewRepoSkills>, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || new_repo_skills(&store)).await?
+    tokio::task::spawn_blocking(move || new_repo_skills(&store)).await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn dismiss_new_repo_skills(
     url: String,
@@ -153,7 +156,7 @@ pub async fn dismiss_new_repo_skills(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || dismiss(&store, &url, &paths)).await?
+    tokio::task::spawn_blocking(move || dismiss(&store, &url, &paths)).await?
 }
 
 #[cfg(test)]

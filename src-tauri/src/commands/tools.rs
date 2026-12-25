@@ -2,6 +2,7 @@ use serde::Serialize;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::Instant;
+#[cfg(feature = "gui")]
 use tauri::{AppHandle, State};
 
 use crate::core::error::AppError;
@@ -34,12 +35,13 @@ pub struct ToolInfoDto {
 
 static GET_TOOL_STATUS_FIRST_CALL: AtomicBool = AtomicBool::new(true);
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn get_tool_status(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<Vec<ToolInfoDto>, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let start = Instant::now();
         let infos = tool_service::list_tool_info(&store);
         let count = infos.len();
@@ -70,12 +72,14 @@ pub async fn get_tool_status(
     .await?
 }
 
+#[cfg(feature = "gui")]
 fn refresh_tray_menu_best_effort(app: &AppHandle) {
     if let Err(err) = crate::refresh_tray_menu(app) {
         log::warn!("Failed to refresh tray menu after tool mutation: {err}");
     }
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn set_tool_enabled(
     app: AppHandle,
@@ -84,7 +88,7 @@ pub async fn set_tool_enabled(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    let result = tauri::async_runtime::spawn_blocking(move || {
+    let result = tokio::task::spawn_blocking(move || {
         set_tool_enabled_internal(&store, &key, enabled)
     })
     .await?;
@@ -115,6 +119,7 @@ pub fn set_tool_enabled_internal(
     set_disabled_tools(store, &disabled)
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn set_all_tools_enabled(
     app: AppHandle,
@@ -122,7 +127,7 @@ pub async fn set_all_tools_enabled(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    let result = tauri::async_runtime::spawn_blocking(move || {
+    let result = tokio::task::spawn_blocking(move || {
         // Availability only, as for one agent (`set_tool_enabled_internal`).
         if enabled {
             set_disabled_tools(&store, &[])
@@ -141,21 +146,23 @@ pub async fn set_all_tools_enabled(
     result
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn get_tool_order_cmd(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<Vec<String>, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || Ok(get_tool_order(&store))).await?
+    tokio::task::spawn_blocking(move || Ok(get_tool_order(&store))).await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn set_tool_order_cmd(
     order: Vec<String>,
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || set_tool_order(&store, &order)).await?
+    tokio::task::spawn_blocking(move || set_tool_order(&store, &order)).await?
 }
 
 /// Whether a built-in adapter claims this key. Resolution consults built-ins
@@ -209,6 +216,7 @@ pub(crate) fn apply_tool_skills_dir(
     Ok(())
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn set_custom_tool_path(
     key: String,
@@ -216,16 +224,17 @@ pub async fn set_custom_tool_path(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || apply_tool_skills_dir(&store, &key, &path)).await?
+    tokio::task::spawn_blocking(move || apply_tool_skills_dir(&store, &key, &path)).await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn reset_custom_tool_path(
     key: String,
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         if tool_adapters::find_adapter_with_store(&store, &key).is_none() {
             return Err(AppError::not_found(format!("Unknown tool: {key}")));
         }
@@ -289,6 +298,7 @@ pub(crate) fn apply_tool_project_skills_dir(
     set_custom_tool_project_paths(store, &project_paths)
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn set_custom_tool_project_path(
     key: String,
@@ -296,19 +306,20 @@ pub async fn set_custom_tool_project_path(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         apply_tool_project_skills_dir(&store, &key, project_relative_skills_dir.as_deref())
     })
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn reset_custom_tool_project_path(
     key: String,
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let key = key.trim().to_string();
         if key.is_empty() {
             return Err(AppError::invalid_input("Key is required"));
@@ -325,6 +336,7 @@ pub async fn reset_custom_tool_project_path(
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn add_custom_tool(
     key: String,
@@ -335,7 +347,7 @@ pub async fn add_custom_tool(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let icon = icon
             .map(|value| value.trim().to_string())
             .filter(|value| !value.is_empty());
@@ -391,6 +403,7 @@ pub fn add_custom_tool_internal(
     set_custom_tools(store, &customs)
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn set_custom_tool_icon(
     key: String,
@@ -398,7 +411,7 @@ pub async fn set_custom_tool_icon(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let icon = icon
             .map(|value| value.trim().to_string())
             .filter(|value| !value.is_empty());
@@ -407,13 +420,14 @@ pub async fn set_custom_tool_icon(
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn remove_custom_tool(
     key: String,
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         // Its folder and its deployment records stay: the records show as
         // orphaned deployments, and adding the agent back finds them.
         // Remove from custom_tools list

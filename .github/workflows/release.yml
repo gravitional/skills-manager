@@ -83,7 +83,7 @@ jobs:
 
       - name: Windows smoke check
         if: matrix.platform == 'windows-latest'
-        run: cargo check --manifest-path src-tauri/Cargo.toml
+        run: cargo check --manifest-path src-tauri/Cargo.toml --features gui
 
       - name: Build CLI binary
         run: >-

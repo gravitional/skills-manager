@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use notify::{Config, Event, RecommendedWatcher, RecursiveMode, Watcher};
+#[cfg(feature = "gui")]
 use tauri::Emitter;
 
 use super::{central_repo, skill_store::SkillStore, tool_adapters};
@@ -285,6 +286,7 @@ fn touches_central_repo(event: &Event) -> bool {
         .any(|p| p.starts_with(&skills_dir) && !is_in_git_dir(p))
 }
 
+#[cfg(feature = "gui")]
 pub fn start_file_watcher<R: tauri::Runtime>(app: tauri::AppHandle<R>, store: Arc<SkillStore>) {
     std::thread::spawn(move || {
         let (tx, rx) = std::sync::mpsc::channel();

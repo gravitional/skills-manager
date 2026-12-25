@@ -2,6 +2,7 @@ use serde::Serialize;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::Instant;
+#[cfg(feature = "gui")]
 use tauri::State;
 
 use super::sync::log_sync_outcome;
@@ -14,6 +15,7 @@ use crate::core::{
     tool_adapters,
 };
 
+#[cfg(feature = "gui")]
 fn refresh_tray_menu_best_effort(app: &tauri::AppHandle) {
     if let Err(err) = crate::refresh_tray_menu(app) {
         log::warn!("Failed to refresh tray menu after preset mutation: {err}");
@@ -48,10 +50,11 @@ fn preset_dto(store: &SkillStore, scenario: ScenarioRecord) -> PresetDto {
     }
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn get_presets(store: State<'_, Arc<SkillStore>>) -> Result<Vec<PresetDto>, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let start = Instant::now();
         let scenarios = store.get_all_scenarios().map_err(AppError::db)?;
         let count = scenarios.len();
@@ -68,12 +71,13 @@ pub async fn get_presets(store: State<'_, Arc<SkillStore>>) -> Result<Vec<Preset
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn get_active_preset(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<Option<PresetDto>, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let active_id = store.get_active_scenario_id().map_err(AppError::db)?;
 
         if let Some(id) = active_id {
@@ -87,6 +91,7 @@ pub async fn get_active_preset(
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn create_preset(
     app: tauri::AppHandle,
@@ -96,7 +101,7 @@ pub async fn create_preset(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<PresetDto, AppError> {
     let store = store.inner().clone();
-    let result = tauri::async_runtime::spawn_blocking(move || {
+    let result = tokio::task::spawn_blocking(move || {
         create_preset_internal(&store, &name, description.as_deref(), icon.as_deref())
             .map(|scenario| preset_dto(&store, scenario))
     })
@@ -144,6 +149,7 @@ pub fn create_preset_internal(
     Ok(record)
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn update_preset(
     app: tauri::AppHandle,
@@ -154,7 +160,7 @@ pub async fn update_preset(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    let result = tauri::async_runtime::spawn_blocking(move || {
+    let result = tokio::task::spawn_blocking(move || {
         update_preset_internal(&store, &id, &name, description.as_deref(), icon.as_deref())
     })
     .await?;
@@ -185,6 +191,7 @@ pub fn update_preset_internal(
     .map_err(AppError::db)
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn delete_preset(
     app: tauri::AppHandle,
@@ -193,7 +200,7 @@ pub async fn delete_preset(
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
     let result =
-        tauri::async_runtime::spawn_blocking(move || delete_preset_internal(&store, &id)).await?;
+        tokio::task::spawn_blocking(move || delete_preset_internal(&store, &id)).await?;
     if result.is_ok() {
         refresh_tray_menu_best_effort(&app);
     }
@@ -224,6 +231,7 @@ pub fn delete_preset_internal(store: &SkillStore, id: &str) -> Result<(), AppErr
 /// the same disk-writing work as the legacy [`switch_preset`] command but is
 /// only invoked when the user clicks "Apply to Default" — sidebar/command-palette
 /// preset clicks no longer call this.
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn apply_preset_to_default(
     app: tauri::AppHandle,
@@ -236,6 +244,7 @@ pub async fn apply_preset_to_default(
 /// Legacy command kept for the CLI and backward compatibility. New callers
 /// should use [`apply_preset_to_default`] (or [`add_preset_to_agents`]
 /// for the workspace-scoped variant the tray now uses).
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn switch_preset(
     app: tauri::AppHandle,
@@ -245,12 +254,13 @@ pub async fn switch_preset(
     apply_preset_to_default_impl(app, id, store.inner().clone()).await
 }
 
+#[cfg(feature = "gui")]
 async fn apply_preset_to_default_impl(
     app: tauri::AppHandle,
     id: String,
     store: Arc<SkillStore>,
 ) -> Result<(), AppError> {
-    let result = tauri::async_runtime::spawn_blocking(move || {
+    let result = tokio::task::spawn_blocking(move || {
         scenario_service::apply_scenario_to_default(&store, &id)
     })
     .await?;
@@ -264,6 +274,7 @@ async fn apply_preset_to_default_impl(
     result.and_then(scenario_service::refusals_to_error)
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn add_skill_to_preset(
     app: tauri::AppHandle,
@@ -272,7 +283,7 @@ pub async fn add_skill_to_preset(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    let result = tauri::async_runtime::spawn_blocking(move || {
+    let result = tokio::task::spawn_blocking(move || {
         set_preset_skills_internal(&store, &preset_id, &[skill_id], true)?;
         // Membership-only edit. We intentionally do NOT sync to disk here,
         // even when this preset happens to be the legacy `active_scenario_id`,
@@ -288,6 +299,7 @@ pub async fn add_skill_to_preset(
     result
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn remove_skill_from_preset(
     app: tauri::AppHandle,
@@ -296,7 +308,7 @@ pub async fn remove_skill_from_preset(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    let result = tauri::async_runtime::spawn_blocking(move || {
+    let result = tokio::task::spawn_blocking(move || {
         set_preset_skills_internal(&store, &preset_id, &[skill_id], false)?;
         // Same rationale as add_skill_to_preset: editing preset membership
         // never wipes on-disk skill targets. To remove a skill from a coding
@@ -343,6 +355,7 @@ pub fn set_preset_skills_internal(
     .map_err(AppError::db)
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn reorder_presets(
     app: tauri::AppHandle,
@@ -350,7 +363,7 @@ pub async fn reorder_presets(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    let result = tauri::async_runtime::spawn_blocking(move || {
+    let result = tokio::task::spawn_blocking(move || {
         sync_metadata::with_repo_lock("reorder scenarios", || {
             store.reorder_scenarios(&ids)?;
             sync_metadata::write_all_from_db_unlocked(&store)
@@ -364,13 +377,14 @@ pub async fn reorder_presets(
     result
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn get_preset_skill_order(
     preset_id: String,
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<Vec<String>, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         store
             .get_skill_ids_for_scenario(&preset_id)
             .map_err(AppError::db)
@@ -378,6 +392,7 @@ pub async fn get_preset_skill_order(
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn reorder_preset_skills(
     preset_id: String,
@@ -385,7 +400,7 @@ pub async fn reorder_preset_skills(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         sync_metadata::with_repo_lock("reorder scenario skills", || {
             store.reorder_scenario_skills(&preset_id, &skill_ids)?;
             sync_metadata::write_all_from_db_unlocked(&store)
@@ -398,6 +413,7 @@ pub async fn reorder_preset_skills(
 /// Deploy the skills of a preset to `agents`, as one batch: if anything is in
 /// the way, nothing is written. What is there already stays. Returns why each
 /// (skill, agent) that could not be written failed.
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn add_preset_to_agents(
     app: tauri::AppHandle,
@@ -406,7 +422,7 @@ pub async fn add_preset_to_agents(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<Vec<String>, AppError> {
     let store = store.inner().clone();
-    let result = tauri::async_runtime::spawn_blocking(move || {
+    let result = tokio::task::spawn_blocking(move || {
         add_preset_to_agents_internal(&store, &preset_id, &agents)
     })
     .await?;

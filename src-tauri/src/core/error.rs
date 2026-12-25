@@ -191,6 +191,7 @@ impl From<tokio::task::JoinError> for AppError {
     }
 }
 
+#[cfg(feature = "gui")]
 impl From<tauri::Error> for AppError {
     fn from(e: tauri::Error) -> Self {
         Self {

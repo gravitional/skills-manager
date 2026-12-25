@@ -15,6 +15,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use serde::Serialize;
+#[cfg(feature = "gui")]
 use tauri::{AppHandle, Emitter, Runtime};
 
 use super::central_repo;
@@ -92,8 +93,9 @@ pub(crate) enum Outcome {
     Failed(String),
 }
 
+#[cfg(feature = "gui")]
 pub fn start<R: Runtime>(app: AppHandle<R>, store: Arc<SkillStore>) {
-    tauri::async_runtime::spawn(async move {
+    tokio::spawn(async move {
         tokio::time::sleep(INITIAL_DELAY).await;
         // Startup round: push whatever the exit-time commit captured. Backdate
         // the change stamp so the round is due on the first tick.
@@ -113,7 +115,7 @@ pub fn start<R: Runtime>(app: AppHandle<R>, store: Arc<SkillStore>) {
             ) {
                 DIRTY.store(false, Ordering::Release);
                 let store_for_round = store.clone();
-                let outcome = tauri::async_runtime::spawn_blocking(move || {
+                let outcome = tokio::task::spawn_blocking(move || {
                     run_round_blocking(&store_for_round)
                 })
                 .await
@@ -133,6 +135,7 @@ struct AutoBackupPayload {
     error: Option<String>,
 }
 
+#[cfg(feature = "gui")]
 fn handle_outcome<R: Runtime>(app: &AppHandle<R>, store: &SkillStore, outcome: Outcome) {
     let emit = |payload: AutoBackupPayload| {
         if let Err(e) = app.emit(EVENT_COMPLETED, payload) {

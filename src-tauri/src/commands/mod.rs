@@ -1,10 +1,14 @@
+#[cfg(feature = "gui")]
 pub mod agent_workspace;
+#[cfg(feature = "gui")]
 pub mod browse;
 pub mod git_backup;
 pub mod new_repo_skills;
 pub mod projects;
+#[cfg(feature = "gui")]
 pub mod scan;
 pub mod presets;
+#[cfg(feature = "gui")]
 pub mod settings;
 pub mod skills;
 pub mod sync;

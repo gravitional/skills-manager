@@ -5,6 +5,7 @@ use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 
 use serde::Serialize;
+#[cfg(feature = "gui")]
 use tauri::State;
 
 use crate::core::error::TargetConflictDetail;
@@ -666,10 +667,11 @@ pub(crate) fn classify_sync_status(
 
 static GET_PROJECTS_FIRST_CALL: AtomicBool = AtomicBool::new(true);
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn get_projects(store: State<'_, Arc<SkillStore>>) -> Result<Vec<ProjectDto>, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || get_projects_internal(&store)).await?
+    tokio::task::spawn_blocking(move || get_projects_internal(&store)).await?
 }
 
 pub fn get_projects_internal(store: &SkillStore) -> Result<Vec<ProjectDto>, AppError> {
@@ -689,13 +691,14 @@ pub fn get_projects_internal(store: &SkillStore) -> Result<Vec<ProjectDto>, AppE
     Ok(dtos)
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn add_project(
     store: State<'_, Arc<SkillStore>>,
     path: String,
 ) -> Result<ProjectDto, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || add_project_internal(&store, path)).await?
+    tokio::task::spawn_blocking(move || add_project_internal(&store, path)).await?
 }
 
 /// Validate a directory for registration and build its record without
@@ -772,6 +775,7 @@ pub fn add_project_internal(store: &SkillStore, path: String) -> Result<ProjectD
     Ok(project_to_dto(&record, &all_managed, &configs))
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn add_linked_workspace(
     store: State<'_, Arc<SkillStore>>,
@@ -780,7 +784,7 @@ pub async fn add_linked_workspace(
     disabled_path: Option<String>,
 ) -> Result<ProjectDto, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let name = name.trim().to_string();
         if name.is_empty() {
             return Err(AppError::invalid_input("Workspace name is required"));
@@ -848,10 +852,11 @@ pub async fn add_linked_workspace(
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn remove_project(store: State<'_, Arc<SkillStore>>, id: String) -> Result<(), AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || remove_project_internal(&store, id)).await?
+    tokio::task::spawn_blocking(move || remove_project_internal(&store, id)).await?
 }
 
 pub fn remove_project_internal(store: &SkillStore, id: String) -> Result<(), AppError> {
@@ -865,13 +870,14 @@ pub fn remove_project_internal(store: &SkillStore, id: String) -> Result<(), App
 /// frontend, so a caller cannot ask the OS to open an arbitrary path. The
 /// folder is checked first because a file manager given a missing path either
 /// fails silently or opens somewhere the user did not ask for.
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn reveal_project_folder(
     store: State<'_, Arc<SkillStore>>,
     project_id: String,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let record = store
             .get_project_by_id(&project_id)
             .map_err(AppError::db)?
@@ -898,23 +904,25 @@ pub async fn reveal_project_folder(
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn reorder_projects(
     ids: Vec<String>,
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || store.reorder_projects(&ids).map_err(AppError::db))
+    tokio::task::spawn_blocking(move || store.reorder_projects(&ids).map_err(AppError::db))
         .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn scan_projects(
     root: String,
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<Vec<String>, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let root_path = Path::new(&root);
         if !root_path.is_dir() {
             return Err(AppError::invalid_input("Directory does not exist"));
@@ -927,13 +935,14 @@ pub async fn scan_projects(
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn get_project_agent_targets(
     store: State<'_, Arc<SkillStore>>,
     project_id: String,
 ) -> Result<Vec<ProjectAgentTargetDto>, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         get_project_agent_targets_internal(&store, project_id)
     })
     .await?
@@ -950,13 +959,14 @@ pub fn get_project_agent_targets_internal(
     Ok(project_agent_targets_for_record(&store, &record))
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn get_project_skills(
     store: State<'_, Arc<SkillStore>>,
     project_id: String,
 ) -> Result<Vec<project_scanner::ProjectSkillInfo>, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         get_project_skills_internal(&store, project_id)
     })
     .await?
@@ -991,6 +1001,7 @@ pub fn get_project_skills_internal(
     Ok(skills)
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn get_project_skill_document(
     project_id: String,
@@ -999,7 +1010,7 @@ pub async fn get_project_skill_document(
     store: State<'_, Arc<SkillStore>>,
 ) -> Result<ProjectSkillDocumentDto, AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         ensure_safe_skill_relative_path(&skill_relative_path)?;
 
         let record = store
@@ -1076,6 +1087,7 @@ pub async fn get_project_skill_document(
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn import_project_skill_to_center(
     store: State<'_, Arc<SkillStore>>,
@@ -1084,7 +1096,7 @@ pub async fn import_project_skill_to_center(
     agent: String,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         // "Update to center" is the user's explicit overwrite; the frontend
         // already refuses when several copies differ (pushSkillToCenterAndAlign).
         import_project_skill_to_center_internal(
@@ -1223,6 +1235,7 @@ pub fn import_project_skill_to_center_internal(
     Ok(outcome)
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn update_project_skill_to_center(
     store: State<'_, Arc<SkillStore>>,
@@ -1233,11 +1246,13 @@ pub async fn update_project_skill_to_center(
     import_project_skill_to_center(store, project_id, skill_relative_path, agent).await
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub fn slugify_skill_names(names: Vec<String>) -> Vec<String> {
     names.iter().map(|n| slugify_skill_dir_name(n)).collect()
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn export_skill_to_project(
     store: State<'_, Arc<SkillStore>>,
@@ -1246,7 +1261,7 @@ pub async fn export_skill_to_project(
     agents: Option<Vec<String>>,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         export_skill_to_project_internal(&store, skill_id, project_id, agents)
     })
     .await?
@@ -1254,6 +1269,7 @@ pub async fn export_skill_to_project(
 
 /// Copy or link the skills of a preset that `agents` lack into a project, as
 /// one batch: if anything is in the way, nothing is written.
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn add_preset_to_project(
     store: State<'_, Arc<SkillStore>>,
@@ -1262,7 +1278,7 @@ pub async fn add_preset_to_project(
     agents: Vec<String>,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         add_preset_to_project_internal(&store, &preset_id, &project_id, &agents)
     })
     .await?
@@ -1358,6 +1374,7 @@ pub fn export_skill_to_project_internal(
     apply_project_deploy(store, &plan)
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn update_project_skill_from_center(
     store: State<'_, Arc<SkillStore>>,
@@ -1366,7 +1383,7 @@ pub async fn update_project_skill_from_center(
     agent: String,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         update_project_skill_from_center_internal(&store, &project_id, &skill_relative_path, &agent)
     })
     .await?
@@ -1437,6 +1454,7 @@ fn update_project_skill_from_center_internal(
     Ok(())
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn toggle_project_skill(
     store: State<'_, Arc<SkillStore>>,
@@ -1446,7 +1464,7 @@ pub async fn toggle_project_skill(
     enabled: bool,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         ensure_safe_skill_relative_path(&skill_relative_path)?;
 
         let record = store
@@ -1465,6 +1483,7 @@ pub async fn toggle_project_skill(
     .await?
 }
 
+#[cfg(feature = "gui")]
 #[tauri::command]
 pub async fn delete_project_skill(
     store: State<'_, Arc<SkillStore>>,
@@ -1473,7 +1492,7 @@ pub async fn delete_project_skill(
     agent: String,
 ) -> Result<(), AppError> {
     let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         // The frontend has already asked before removing a copy that is not
         // in sync (confirmUnsyncedRemoval), so the guard below is the CLI's.
         delete_project_skill_internal(&store, project_id, skill_relative_path, agent, true)
